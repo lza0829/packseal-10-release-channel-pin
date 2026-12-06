@@ -188,6 +188,7 @@ th, td {
   padding: 0.55rem 0.35rem;
 }
 th { color: var(--mute); font-weight: 600; }
+tr.danger td { color: var(--risk); }
 
 .attest {
   margin-top: 0.2rem;

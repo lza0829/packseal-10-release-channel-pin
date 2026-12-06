@@ -50,6 +50,10 @@ function 回执文案(path, r) {
   if (path.includes('推进解包')) return `解包阶爬到 ${r.进度 ?? '—'}。`
   if (path.includes('提交装册')) return `已落册入账。楔号 ${r.楔号 || '—'}。`
   if (path.includes('半截提交')) return '已打脏半票，装核对会未齐。'
+  if (path.includes('钉通道')) return `通道 ${r.通道号 || '—'} 钉态 ${r.钉态 || '—'}（${r.道钉号 || '—'}）。`
+  if (path.includes('抬代')) return `已抬到 ${r.通道号 || '—'}@${r.册世代 ?? '—'}，条号 ${r.条号 || '—'}。`
+  if (path.includes('通道条半写')) return `半条已落（${r.条号 || '—'}），拉起前抬代会拒。`
+  if (path.includes('通道钉拉起')) return `已收半条 ${r.收 ?? 0} 张，册世代回 ${r.册世代 ?? '—'}。`
   return '操作完成。'
 }
 
@@ -58,12 +62,14 @@ export default function App() {
   const [概, set概] = useState(null)
   const [rows, setRows] = useState([])
   const [核, set核] = useState(null)
+  const [灯, set灯] = useState(null)
   const [msg, setMsg] = useState('')
   const [bad, setBad] = useState(false)
 
   const refresh = useCallback(async () => {
     const g = await api('/api/情概况')
     set概(g)
+    set灯(await api('/api/通道灯'))
     if (page === '装核对') {
       set核(await api('/api/装核对'))
       setRows([])
@@ -96,6 +102,7 @@ export default function App() {
   }
 
   const cols = rows[0] ? Object.keys(rows[0]) : []
+  const 钉列 = 核?.通道钉?.[0] ? Object.keys(核.通道钉[0]) : []
 
   return (
     <div className="shell">
@@ -127,6 +134,7 @@ export default function App() {
             <em>{概?.半截脏 ? '脏' : '净'}</em>
             <span>半截票</span>
           </div>
+          <div><em>{灯?.灯 ?? '—'}</em><span>通道灯</span></div>
         </aside>
 
         <main className="stage">
@@ -136,6 +144,10 @@ export default function App() {
                 <h2>装情笺</h2>
                 <p className="hint">闭包齐后入匣，再爬解包阶，最后落册；打脏半票会让装核对未齐。</p>
               </header>
+              <div className="attest ok">
+                <b>通道灯 {灯?.灯 ?? '—'}</b>
+                <span>通道号 {灯?.通道号 ?? '—'} · 册世代 {灯?.册世代 ?? '—'}（与装册本同源）</span>
+              </div>
               <div className="ops">
                 <button type="button" className="op" onClick={() => act('/api/清场归零')}>
                   <span className="op-k">01</span>
@@ -160,6 +172,32 @@ export default function App() {
                 <button type="button" className="op risk" onClick={() => act('/api/半截提交')}>
                   <span className="op-k">!!</span>
                   <span className="op-t">打脏半票</span>
+                </button>
+              </div>
+              <header className="stage-head">
+                <h2>通道钉版闸</h2>
+                <p className="hint">钉住的通道抬代会拒（道钉-通道钉拒）；放钉后抬代立通道条，灯随册同源换道。</p>
+              </header>
+              <div className="ops">
+                <button type="button" className="op" onClick={() => act('/api/钉通道', { 通道号: 'stable', 钉态: '钉住' })}>
+                  <span className="op-k">06</span>
+                  <span className="op-t">钉stable</span>
+                </button>
+                <button type="button" className="op" onClick={() => act('/api/钉通道', { 通道号: 'stable', 钉态: '放开' })}>
+                  <span className="op-k">07</span>
+                  <span className="op-t">放stable钉</span>
+                </button>
+                <button type="button" className="op primary" onClick={() => act('/api/抬代', { 目标通道: 'beta' })}>
+                  <span className="op-k">08</span>
+                  <span className="op-t">抬代beta</span>
+                </button>
+                <button type="button" className="op risk" onClick={() => act('/api/通道条半写', { 目标通道: 'beta' })}>
+                  <span className="op-k">09</span>
+                  <span className="op-t">半写通道条</span>
+                </button>
+                <button type="button" className="op" onClick={() => act('/api/通道钉拉起')}>
+                  <span className="op-k">10</span>
+                  <span className="op-t">拉起收半</span>
                 </button>
               </div>
             </section>
@@ -189,8 +227,24 @@ export default function App() {
               <header className="stage-head"><h2>装核对</h2></header>
               <div className={`attest ${核.核对位 === '通过' ? 'ok' : 'bad'}`}>
                 <b>{核.核对位}</b>
-                <span>求解齐 {核.求解齐} · 暂存在 {核.暂存在} · 装册活 {核.装册活} · 文件挂 {核.文件挂}</span>
+                <span>求解齐 {核.求解齐} · 暂存在 {核.暂存在} · 装册活 {核.装册活} · 文件挂 {核.文件挂} · 通道灯 {核.通道灯?.灯 ?? '—'}</span>
               </div>
+              {钉列.length > 0 && (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>{钉列.map((c) => <th key={c}>{c}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {核.通道钉.map((r, i) => (
+                        <tr key={i} className={r.核对位 === '漂' ? 'danger' : ''}>
+                          {钉列.map((c) => <td key={c}>{String(r[c] ?? '')}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           )}
 

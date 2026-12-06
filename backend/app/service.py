@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 from app.db import connect, rows
+from app.modules.发布通道钉版 import chan_pin_gate
 
 
 def _now() -> str:
@@ -57,7 +58,15 @@ def 列表(名: str) -> list[dict]:
 def 装核对() -> dict:
     g = 情概况()
     半截 = g["半截脏"]
-    齐 = (not 半截) and g["求解齐"] > 0 and g["暂存在"] > 0 and g["装册活"] > 0 and g["文件挂"] > 0
+    钉核 = chan_pin_gate.通道钉核对()
+    齐 = (
+        (not 半截)
+        and g["求解齐"] > 0
+        and g["暂存在"] > 0
+        and g["装册活"] > 0
+        and g["文件挂"] > 0
+        and 钉核["核对位"] == "通过"
+    )
     return {
         "核对位": "通过" if 齐 else "未齐",
         "求解齐": g["求解齐"],
@@ -65,6 +74,8 @@ def 装核对() -> dict:
         "装册活": g["装册活"],
         "文件挂": g["文件挂"],
         "半截脏": 半截,
+        "通道钉": 钉核["行"],
+        "通道灯": 钉核["灯"],
     }
 
 
@@ -76,6 +87,7 @@ def 清场归零() -> dict:
     con.execute("UPDATE 元 SET 值='0' WHERE 键='序号'")
     con.commit()
     con.close()
+    chan_pin_gate.复位通道钉()
     return {"ok": True, "装册活": 0, "文件挂": 0}
 
 
